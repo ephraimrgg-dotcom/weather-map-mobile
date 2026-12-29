@@ -46,28 +46,51 @@ function scale(){let f=fields[field],lo=f.min,hi=f.max;if(level!=='surface'){let
 function updateLegend(){let f=fields[field],[lo,hi]=scale();$('legendtitle').textContent=f.name;$('legendunit').textContent=f.unit;$('ramp').style.background='linear-gradient(90deg,'+f.colors.join(',')+')';$('ticks').innerHTML=[lo,(lo+hi)/2,hi].map(v=>'<span>'+Math.round(v)+'</span>').join('')}
 const offlineCities=[['New Delhi',28.614,77.209],['Mumbai',19.076,72.878],['Kolkata',22.573,88.364],['Chennai',13.083,80.271],['Bengaluru',12.972,77.595],['Hyderabad',17.385,78.487],['Jaipur',26.912,75.787],['Lucknow',26.846,80.946],['Ahmedabad',23.023,72.571],['Lahore',31.52,74.35],['Islamabad',33.684,73.047],['Karachi',24.86,67.01],['Kathmandu',27.717,85.324],['Dhaka',23.81,90.413],['Colombo',6.927,79.861],['Beijing',39.904,116.407],['Tokyo',35.676,139.65],['Dubai',25.205,55.27],['London',51.507,-0.128],['Paris',48.857,2.352],['New York',40.713,-74.006],['Los Angeles',34.052,-118.244],['Sydney',-33.869,151.209],['Singapore',1.352,103.82],['Bangkok',13.756,100.502],['Cairo',30.044,31.236],['Nairobi',-1.292,36.822],['Cape Town',-33.925,18.424],['São Paulo',-23.55,-46.633],['Mexico City',19.433,-99.133]];
 function addOfflineMap(){
-map.createPane('offline');map.getPane('offline').style.zIndex=150;map.getPane('offline').style.pointerEvents='none';
-if(window.NE_COUNTRIES)L.geoJSON(window.NE_COUNTRIES,{pane:'offline',interactive:false,style:{color:'#839a93',weight:1,fillColor:'#e7e8d7',fillOpacity:1}}).addTo(map);
+map.attributionControl.addAttribution('Made with <a href="https://www.naturalearthdata.com/">Natural Earth</a>');map.createPane('offline');map.getPane('offline').style.zIndex=150;map.getPane('offline').style.pointerEvents='none';
+map.createPane('boundaries');map.getPane('boundaries').style.zIndex=420;map.getPane('boundaries').style.pointerEvents='none';
+map.createPane('countrylabels');map.getPane('countrylabels').style.zIndex=440;map.getPane('countrylabels').style.pointerEvents='none';
+if(window.NE_COUNTRIES){
+L.geoJSON(window.NE_COUNTRIES,{pane:'offline',interactive:false,style:{color:'#839a93',weight:1,fillColor:'#e7e8d7',fillOpacity:1}}).addTo(map);
+countryBorders=L.geoJSON(window.NE_COUNTRIES,{pane:'boundaries',interactive:false,style:{color:'#644f45',weight:1.25,opacity:.8,fill:false}}).addTo(map);
+}
+countryLabels=L.layerGroup().addTo(map);
 for(const c of offlineCities){let icon=L.divIcon({className:'offline-city',html:'● '+c[0],iconSize:[90,15],iconAnchor:[2,8]});L.marker([c[1],c[2]],{pane:'offline',icon,interactive:false}).addTo(map)}
+syncCountries();
+}
+let countryBorders,countryLabels,baseType='street';
+function syncCountries(){
+if(!map||!countryLabels)return;
+let z=map.getZoom();
+if(countryBorders){if(z<=6||baseType==='offline'){if(!map.hasLayer(countryBorders))countryBorders.addTo(map)}else if(map.hasLayer(countryBorders))countryBorders.remove()}
+countryLabels.clearLayers();
+if(!window.NE_COUNTRIES||z>5)return;
+let occupied=[],size=map.getSize(),limit=z<=2?2:z===3?3:z===4?4:5;
+let props=window.NE_COUNTRIES.features.map(f=>f.properties).filter(p=>p.ADMIN!=='Antarctica'&&Number.isFinite(p.LABEL_X)&&Number.isFinite(p.LABEL_Y)&&p.LABELRANK<=limit).sort((a,b)=>a.LABELRANK-b.LABELRANK);
+for(const p of props){
+let ll=[p.LABEL_Y,p.LABEL_X],pt=map.latLngToContainerPoint(ll),name=p.NAME_EN||p.ADMIN,w=Math.min(150,name.length*7+10),h=19;
+if(pt.x<0||pt.y<0||pt.x>size.x||pt.y>size.y)continue;
+let box=[pt.x-w/2,pt.y-h/2,pt.x+w/2,pt.y+h/2];
+if(occupied.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))continue;
+occupied.push(box);
+let safe=String(name).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+L.marker(ll,{pane:'countrylabels',interactive:false,icon:L.divIcon({className:'country-label',html:safe,iconSize:[w,h],iconAnchor:[w/2,h/2]})}).addTo(countryLabels)
+}
 }
 function setBase(type){
-if(baseLayer)baseLayer.remove();if(labelLayer)labelLayer.remove();labelLayer=null;
-const attr='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',carto=' &copy; <a href="https://carto.com/attributions">CARTO</a>';
+baseType=type;
+if(baseLayer){baseLayer.remove();baseLayer=null}if(labelLayer){labelLayer.remove();labelLayer=null}
 $('tilemsg').classList.add('hidden');
-let url=type==='street'?'https://tile.openstreetmap.org/{z}/{x}/{y}.png':type==='dark'?'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png':'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-baseLayer=L.tileLayer(url,{attribution:attr+carto,maxZoom:19}).addTo(map);
-if(type==='dark')labelLayer=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png',{pane:'labels',maxZoom:19}).addTo(map);
-baseLayer.on('tileerror',e=>{
-if(e.tile.dataset.fallback){e.tile.style.visibility='hidden';$('tilemsg').classList.remove('hidden');return}
-e.tile.dataset.fallback='1';let c=e.coords,n=Math.pow(2,c.z),x=((c.x%n)+n)%n;
-e.tile.src=type==='street'?'https://a.basemaps.cartocdn.com/rastertiles/voyager/'+c.z+'/'+x+'/'+c.y+'.png':'https://tile.openstreetmap.org/'+c.z+'/'+x+'/'+c.y+'.png';
-});
-baseLayer.on('tileload',()=>$('tilemsg').classList.add('hidden'));
-$('retrytiles').onclick=()=>{if(baseLayer)baseLayer.redraw();if(labelLayer)labelLayer.redraw();$('tilemsg').classList.add('hidden')};
+if(type!=='offline'){
+baseLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:19}).addTo(map);
+baseLayer.on('tileerror',e=>{e.tile.style.visibility='hidden';$('tilemsg').classList.remove('hidden')});
+}else{
+}
+syncCountries();
+$('retrytiles').onclick=()=>{if(baseLayer)baseLayer.redraw();$('tilemsg').classList.add('hidden')};
 }
 function start(){if(!window.L){setStatus('Map library unavailable');message('Leaflet could not load. Check your internet connection and reload.');return}
-map=L.map('map',{zoomControl:true,minZoom:3,maxZoom:13,worldCopyJump:true}).setView([27,77],6);map.createPane('weather');map.getPane('weather').style.zIndex=350;map.getPane('weather').style.pointerEvents='none';map.createPane('labels');map.getPane('labels').style.zIndex=450;map.getPane('labels').style.pointerEvents='none';map.createPane('arrows');map.getPane('arrows').style.zIndex=460;map.getPane('arrows').style.pointerEvents='none';
-addOfflineMap();setBase('voyager');arrows=L.layerGroup().addTo(map);map.on('movestart',()=>{requestSeq++;if(controller)controller.abort();clearTimeout(debounce)});map.on('moveend',()=>schedule(false));map.on('click',e=>{if(window.innerWidth<=700)$('sidebar').classList.remove('open');inspectPoint(e.latlng)});schedule(false)}
+map=L.map('map',{zoomControl:true,minZoom:1,maxZoom:13,worldCopyJump:true}).setView([27,77],5);map.createPane('weather');map.getPane('weather').style.zIndex=350;map.getPane('weather').style.pointerEvents='none';map.createPane('labels');map.getPane('labels').style.zIndex=450;map.getPane('labels').style.pointerEvents='none';map.createPane('arrows');map.getPane('arrows').style.zIndex=460;map.getPane('arrows').style.pointerEvents='none';
+addOfflineMap();setBase('street');arrows=L.layerGroup().addTo(map);map.on('movestart',()=>{requestSeq++;if(controller)controller.abort();clearTimeout(debounce)});map.on('moveend',()=>{syncCountries();schedule(false)});map.on('zoomend',syncCountries);$('worldview').onclick=()=>map.fitBounds([[-60,-180],[80,180]],{padding:[12,40]});map.on('click',e=>{if(window.innerWidth<=700)$('sidebar').classList.remove('open');inspectPoint(e.latlng)});schedule(false)}
 function schedule(refreshPoint){clearTimeout(debounce);requestSeq++;if(controller)controller.abort();if(overlay){overlay.remove();overlay=null}if(arrows)arrows.clearLayers();if(refreshPoint&&point)loadPoint();setStatus('Updating map');message('');debounce=setTimeout(loadGrid,650)}
 const normalizeLon=x=>((x+180)%360+360)%360-180;
 async function loadGrid(){
@@ -110,4 +133,5 @@ if(location.protocol==='http:'||location.protocol==='https:'){try{let r=await fe
 initControls();updateControls();start()
 }
 boot();
+
 

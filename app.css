@@ -22,3 +22,6 @@ html,body{min-height:100%;margin:0} .leaflet-container{background:#c9dce5}
 }
 .mobilebase{display:none}
 
+.country-label{font:600 12px/19px Segoe UI,Arial,sans-serif;color:#352c26;text-align:center;white-space:nowrap;text-shadow:0 0 3px white,0 0 4px white;pointer-events:none}
+.worldbtn{pointer-events:auto;padding:7px 10px;white-space:nowrap}
+@media(max-width:700px){.maphead{flex-wrap:nowrap}.maphead .searchbox{width:auto;flex:1;min-width:0}.maphead .worldbtn{min-height:42px;padding:5px 8px}}
