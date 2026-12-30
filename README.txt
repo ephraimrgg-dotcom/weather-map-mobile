@@ -16,7 +16,8 @@ Run on mobile
 5. Stop the server with Ctrl+C. Python 3 users can alternatively run python serve.py.
 
 Static hosting
-Host index.html, app.css, app.js, manifest.json, sw.js, icons/, vendor/, data/ and viewer-config.json
+Host index.html, app.css, app.js, manifest.json, service-worker.js, sw.js,
+icon.svg, icon-192.png, icon.png, vendor/, data/ and viewer-config.json
 together over HTTPS. GitHub repository visibility alone does not host the app.
 The local server relays Open-Meteo weather and geocoding requests. Static hosting
 calls Open-Meteo directly. Live weather requires internet. Weather maps are
@@ -29,12 +30,17 @@ Installation and service workers require HTTPS or localhost. A phone opening
 the Windows server over a plain HTTP Wi-Fi address can use the viewer but
 cannot register the service worker. Live forecasts and street tiles still
 require internet and are not cached by the worker.
-When changing bundled files, increment VERSION in sw.js to refresh the cache.
+When changing bundled files, increment VERSION in service-worker.js to refresh
+the cache. sw.js remains as a compatibility entry point for older installations.
+Precipitation below 0.1 mm/h is transparent. The opacity slider ranges from
+20% to 100%, with a default of 90%.
 The icons can be regenerated with node tools/generate-icons.cjs.
 
 Files
 index.html, app.css, app.js       Viewer
-manifest.json, sw.js, icons/    App manifest, offline worker and icons
+manifest.json, service-worker.js App manifest and offline worker
+icon.svg, icon-192.png, icon.png App icons
+sw.js                           Compatibility entry point
 tools/generate-icons.cjs         Icon generator
 vendor/leaflet.js, leaflet.css  Leaflet library and styles
 vendor/LEAFLET-LICENSE.txt      Leaflet license

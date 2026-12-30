@@ -2,8 +2,10 @@
 const models=[["ecmwf_ifs025","ECMWF IFS","Global · 0.25°","EC","Global"],["ncep_gfs_global","GFS","NOAA · Global","GF","Global"],["icon_global","ICON Global","DWD · Global","IC","Global"],["cmc_gem_gdps","GEM","Canada · Global","GM","Global"],["jma_gsm","JMA GSM","Japan · Global","JM","Global"],["meteofrance_arpege_world","ARPEGE","France · Global","AR","Global"],["ukmo_global_deterministic_10km","UKMO Global","UK · Global","UK","Global"],["kma_gdps","KMA GDPS","Korea · Global","KM","Global"],["cma_grapes_global","CMA GRAPES","China · Global","CM","Global"],["bom_access_global","ACCESS-G","Australia · Global","AC","Global"],["ecmwf_aifs025_single","ECMWF AIFS","AI · Global","AI","Global"],["icon_eu","ICON EU","DWD · Europe","EU","Regional"],["icon_d2","ICON D2","DWD · Germany","D2","Regional"],["meteofrance_arome_france","AROME","France","AM","Regional"],["ncep_nbm_conus","NBM","US · CONUS","NB","Regional"],["cmc_gem_rdps","GEM Regional","Canada","GR","Regional"],["jma_msm","JMA MSM","Japan","MS","Regional"],["metno_nordic","MET Nordic","Nordic region","NO","Regional"],["ukmo_uk_deterministic_2km","UK UKV","United Kingdom","UV","Regional"],["knmi_harmonie_arome_europe","HARMONIE","Europe","HA","Regional"],["dmi_harmonie_arome_europe","DMI HARMONIE","Europe","DM","Regional"],["meteoswiss_icon_ch2","ICON CH2","Switzerland","CH","Regional"],["meteoswiss_icon_ch1","ICON CH1","Switzerland","C1","Regional"],["meteofrance_arome_france_hd","AROME HD","France","HD","Regional"],["meteofrance_arpege_europe","ARPEGE Europe","France · Europe","AE","Regional"],["cmc_gem_hrdps","GEM HRDPS","Canada","GH","Regional"],["kma_ldps","KMA LDPS","Korea","KL","Regional"],["knmi_harmonie_arome_netherlands","HARMONIE NL","Netherlands","NL","Regional"],["italia_meteo_arpae_icon_2i","ICON 2I","Italy","IT","Regional"],["geosphere_arome_austria","AROME Austria","Austria","AT","Regional"],["geosphere_claef_austria","C-LAEF Austria","Austria","CL","Regional"]];
 const levels=[[1000,0.11,"Near surface","Low-level moisture and temperature. This surface may be below terrain."],[975,0.32,"Boundary layer","Near-surface mixing and local winds can change rapidly."],[950,0.5,"Low levels","Useful for shallow moisture and low cloud assessment."],[925,0.8,"Low-level flow","Often used to examine moisture transport and low-level jets."],[900,1,"Lower troposphere","Check warm layers and moisture transport."],[850,1.5,"Lower troposphere","Temperature and moisture advection are useful here."],[800,1.9,"Lower troposphere","Compare humidity with adjacent levels for shallow layers."],[700,3,"Mid-low levels","Humidity and ascent can help identify cloud-bearing layers."],[600,4.2,"Mid troposphere","Dry intrusions and midlevel moisture are worth checking."],[500,5.6,"Mid troposphere","Troughs and ridges are commonly analyzed using height and wind."],[400,7.2,"Upper midlevels","Cold air and moisture can influence cloud development."],[300,9.2,"Upper troposphere","Strong winds may indicate the jet stream."],[250,10.4,"Jet level","Compare wind speed and direction for jet structure."],[200,11.8,"Upper troposphere","Often near the tropopause, depending on latitude and season."],[150,13.5,"Tropopause region","Interpret temperature changes with latitude and season."],[100,15.8,"Lower stratosphere","Often above the tropopause in midlatitudes."],[70,17.7,"Stratosphere","High-altitude availability varies by model."],[50,19.3,"Stratosphere","Use model height when available to locate this surface."],[30,22,"Upper levels","High-altitude values may be unavailable for many models."]];
 const $=id=>document.getElementById(id);
-const MIN_WEATHER_OPACITY=0.9;
-function weatherOpacity(){return Math.max(MIN_WEATHER_OPACITY,Math.min(1,Number($('opacity').value)/100||MIN_WEATHER_OPACITY))}
+const MIN_WEATHER_OPACITY=0.2;
+const RAIN_TRACE_MM_H=0.1;
+function weatherOpacity(){let value=Number($('opacity').value);return Number.isFinite(value)?Math.max(MIN_WEATHER_OPACITY,Math.min(1,value/100)):0.9}
+function transparentValue(value){return field==='precipitation' && value<RAIN_TRACE_MM_H-1e-9}
 const fields={
 temperature:{name:'Temperature',icon:'◉',unit:'°C',surface:'temperature_2m',colors:['#30389c','#397be6','#56c5e7','#8dd9b0','#e5e884','#f6a64c','#e34f42','#9a2555'],min:-40,max:40},
 wind_speed:{name:'Wind speed',icon:'≋',unit:'km/h',surface:'wind_speed_10m',colors:['#18345b','#2669a3','#24adad','#6dcc8a','#d8df5c','#f59b43','#c43d55'],min:0,max:120},
@@ -34,7 +36,7 @@ $('hour').oninput=()=>{$('time').textContent=timeText(stamp())};$('hour').onchan
 $('arrows').onchange=()=>schedule(true);$('opacity').oninput=()=>{let opacity=weatherOpacity();$('opacity').value=Math.round(opacity*100);$('opval').textContent=Math.round(opacity*100)+'%';if(overlay)overlay.setOpacity(opacity)};
 $('opacity').oninput();
 $('refresh').onclick=()=>{baseTime=Math.floor(Date.now()/3600000)*3600;cache.clear();updateControls();schedule(true)};
-$('base').onchange=()=>{$('baseMobile').value=$('base').value;setBase($('base').value)};$('baseMobile').onchange=()=>{$('base').value=$('baseMobile').value;setBase($('baseMobile').value)};$('closecontrols').onclick=()=>$('sidebar').classList.remove('open');$('toggle').onclick=()=>$('sidebar').classList.toggle('open');
+$('base').onchange=()=>setBase($('base').value);$('closecontrols').onclick=()=>$('sidebar').classList.remove('open');$('toggle').onclick=()=>$('sidebar').classList.toggle('open');
 $('closeinspect').onclick=()=>{point=null;pointSeq++;if(pointController)pointController.abort();$('inspect').classList.add('hidden');if(marker){marker.remove();marker=null}};
 $('searchform').onsubmit=e=>{e.preventDefault();search()};
 }
@@ -46,18 +48,19 @@ let l=elLevel();$('notetitle').textContent=l?l[0]+' hPa · '+l[2]:'Surface condi
 $('time').textContent=timeText(stamp());updateLegend();
 }
 function scale(){let f=fields[field],lo=f.min,hi=f.max;if(level!=='surface'){let z=elLevel()?.[1]||0;if(field==='temperature'||field==='dew_point'){lo=Math.max(-100,-40-z*2.8);hi=Math.max(-35,40-z*3.5)}if(field==='geopotential_height'){lo=Math.max(-500,Math.round(z*1000-1300));hi=Math.round(z*1000+1300)}}return [lo,hi]}
-function updateLegend(){let f=fields[field],[lo,hi]=scale();$('legendtitle').textContent=f.name;$('legendunit').textContent=f.unit;$('ramp').style.background='linear-gradient(90deg,'+f.colors.join(',')+')';$('ticks').innerHTML=[lo,(lo+hi)/2,hi].map(v=>'<span>'+Math.round(v)+'</span>').join('')}
+function updateLegend(){let f=fields[field],[lo,hi]=scale();$('legendtitle').textContent=f.name;$('legendunit').textContent=f.unit;$('ramp').style.background='linear-gradient(90deg,'+f.colors.join(',')+')';$('ticks').innerHTML=[lo,(lo+hi)/2,hi].map(v=>'<span>'+Math.round(v)+'</span>').join('');$('legendnote').textContent=field==='precipitation'?'Below '+RAIN_TRACE_MM_H+' mm/h is transparent. Click map to inspect.':'Interpolated forecast grid · click map to inspect'}
 const offlineCities=[['New Delhi',28.614,77.209],['Mumbai',19.076,72.878],['Kolkata',22.573,88.364],['Chennai',13.083,80.271],['Bengaluru',12.972,77.595],['Hyderabad',17.385,78.487],['Jaipur',26.912,75.787],['Lucknow',26.846,80.946],['Ahmedabad',23.023,72.571],['Lahore',31.52,74.35],['Islamabad',33.684,73.047],['Karachi',24.86,67.01],['Kathmandu',27.717,85.324],['Dhaka',23.81,90.413],['Colombo',6.927,79.861],['Beijing',39.904,116.407],['Tokyo',35.676,139.65],['Dubai',25.205,55.27],['London',51.507,-0.128],['Paris',48.857,2.352],['New York',40.713,-74.006],['Los Angeles',34.052,-118.244],['Sydney',-33.869,151.209],['Singapore',1.352,103.82],['Bangkok',13.756,100.502],['Cairo',30.044,31.236],['Nairobi',-1.292,36.822],['Cape Town',-33.925,18.424],['São Paulo',-23.55,-46.633],['Mexico City',19.433,-99.133]];
 function addOfflineMap(){
 map.attributionControl.addAttribution('Made with <a href="https://www.naturalearthdata.com/">Natural Earth</a>');map.createPane('offline');map.getPane('offline').style.zIndex=150;map.getPane('offline').style.pointerEvents='none';
+map.createPane('offlinecities');map.getPane('offlinecities').style.zIndex=445;map.getPane('offlinecities').style.pointerEvents='none';
 map.createPane('boundaries');map.getPane('boundaries').style.zIndex=420;map.getPane('boundaries').style.pointerEvents='none';
 map.createPane('countrylabels');map.getPane('countrylabels').style.zIndex=440;map.getPane('countrylabels').style.pointerEvents='none';
 if(window.NE_COUNTRIES){
-L.geoJSON(window.NE_COUNTRIES,{pane:'offline',interactive:false,style:{color:'#839a93',weight:1,fillColor:'#e7e8d7',fillOpacity:1}}).addTo(map);
+L.geoJSON(window.NE_COUNTRIES,{pane:'offline',interactive:false,style:{color:'#78939b',weight:1,fillColor:'#355061',fillOpacity:1}}).addTo(map);
 countryBorders=L.geoJSON(window.NE_COUNTRIES,{pane:'boundaries',interactive:false,style:{color:'#644f45',weight:1.25,opacity:.8,fill:false}}).addTo(map);
 }
 countryLabels=L.layerGroup().addTo(map);
-for(const c of offlineCities){let icon=L.divIcon({className:'offline-city',html:'● '+c[0],iconSize:[90,15],iconAnchor:[2,8]});L.marker([c[1],c[2]],{pane:'offline',icon,interactive:false}).addTo(map)}
+for(const c of offlineCities){let icon=L.divIcon({className:'offline-city',html:'&#8226; '+c[0],iconSize:[90,15],iconAnchor:[2,8]});L.marker([c[1],c[2]],{pane:'offlinecities',icon,interactive:false}).addTo(map)}
 syncCountries();
 }
 let countryBorders,countryLabels,baseType='street';
@@ -79,17 +82,23 @@ let safe=String(name).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 L.marker(ll,{pane:'countrylabels',interactive:false,icon:L.divIcon({className:'country-label',html:safe,iconSize:[w,h],iconAnchor:[w/2,h/2]})}).addTo(countryLabels)
 }
 }
+function showOffline(visible){
+map.getPane('offline').style.display=visible?'':'none';
+map.getPane('offlinecities').style.display=visible?'':'none';
+map.getContainer().classList.toggle('offline-mode',visible);
+if(countryBorders)countryBorders.setStyle({color:visible?'#94aab5':'#644f45'});
+}
 function setBase(type){
 baseType=type;
 if(baseLayer){baseLayer.remove();baseLayer=null}if(labelLayer){labelLayer.remove();labelLayer=null}
 $('tilemsg').classList.add('hidden');
-map.getPane('offline').style.display=type==='offline'?'':'none';
+showOffline(type==='offline');
 if(type!=='offline'){
 baseLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:19}).addTo(map);
 let tileFailures=false;
 baseLayer.on('loading',()=>{tileFailures=false});
-baseLayer.on('tileerror',e=>{tileFailures=true;e.tile.style.visibility='hidden';map.getPane('offline').style.display='';$('tilemsg').classList.remove('hidden')});
-baseLayer.on('load',()=>{if(!tileFailures){map.getPane('offline').style.display='none';$('tilemsg').classList.add('hidden')}});
+baseLayer.on('tileerror',e=>{tileFailures=true;e.tile.style.visibility='hidden';showOffline(true);$('tilemsg').classList.remove('hidden')});
+baseLayer.on('load',()=>{if(!tileFailures){showOffline(false);$('tilemsg').classList.add('hidden')}});
 }else{
 }
 syncCountries();
@@ -116,7 +125,7 @@ function color(v,lo,hi,colors){let t=Math.max(0,Math.min(1,(v-lo)/(hi-lo)))*(col
 function drawGrid(values,nx,ny,coords){
 const canvas=document.createElement('canvas');canvas.width=480;canvas.height=320;const ctx=canvas.getContext('2d'),im=ctx.createImageData(480,320),[lo,hi]=scale(),colors=fields[field].colors;
 for(let py=0;py<320;py++){let gy=py/319*(ny-1),y=Math.min(ny-2,Math.floor(gy)),fy=gy-y;for(let px=0;px<480;px++){let gx=px/479*(nx-1),x=Math.min(nx-2,Math.floor(gx)),fx=gx-x,ids=[y*nx+x,y*nx+x+1,(y+1)*nx+x,(y+1)*nx+x+1],ws=[(1-fx)*(1-fy),fx*(1-fy),(1-fx)*fy,fx*fy],sum=0,w=0;
-for(let k=0;k<4;k++){let v=values[ids[k]];if(Number.isFinite(v)){sum+=v*ws[k];w+=ws[k]}}if(w<.55)continue;let c=color(sum/w,lo,hi,colors),i=(py*480+px)*4;im.data[i]=c[0];im.data[i+1]=c[1];im.data[i+2]=c[2];im.data[i+3]=255}}
+for(let k=0;k<4;k++){let v=values[ids[k]];if(Number.isFinite(v)){sum+=v*ws[k];w+=ws[k]}}if(w<.55||transparentValue(sum/w))continue;let c=color(sum/w,lo,hi,colors),i=(py*480+px)*4;im.data[i]=c[0];im.data[i+1]=c[1];im.data[i+2]=c[2];im.data[i+3]=255}}
 ctx.putImageData(im,0,0);let nw=coords[0],se=coords[coords.length-1];if(overlay)overlay.remove();overlay=L.imageOverlay(canvas.toDataURL(),[[se.lat,nw.lon],[nw.lat,se.lon]],{pane:'weather',opacity:weatherOpacity(),interactive:false}).addTo(map)
 }
 function drawArrows(rows,coords,nx,ny){arrows.clearLayers();for(let y=1;y<ny;y+=2)for(let x=1;x<nx;x+=2){let i=y*nx+x,d=rows[i]?.hourly?.[windKey('wind_direction')]?.[0],s=rows[i]?.hourly?.[windKey('wind_speed')]?.[0];if(!Number.isFinite(d)||!Number.isFinite(s)||s<1)continue;let icon=L.divIcon({className:'windarrow',iconSize:[25,25],iconAnchor:[12,12],html:'<svg width="25" height="25" viewBox="0 0 24 24" style="transform:rotate('+(d+180)+'deg)" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 21V4M6 10l6-6 6 6"/></svg>'});L.marker([coords[i].lat,coords[i].lon],{icon,pane:'arrows',interactive:false}).addTo(arrows)}}
@@ -144,7 +153,7 @@ boot();
 // Service workers require HTTPS or localhost. The viewer still works without one.
 if ('serviceWorker' in navigator && window.isSecureContext) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js', {scope:'./'}).catch(error => {
+    navigator.serviceWorker.register('./service-worker.js', {scope:'./'}).catch(error => {
       console.warn('Offline viewer registration failed:', error);
     });
   });

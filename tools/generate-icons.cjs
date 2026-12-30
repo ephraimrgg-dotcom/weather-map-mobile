@@ -60,3 +60,5 @@ function generate(size) {
 const dir = path.join(__dirname, '..', 'icons');
 fs.mkdirSync(dir, {recursive:true});
 for (const size of [192,512]) fs.writeFileSync(path.join(dir, 'icon-'+size+'.png'), generate(size));
+fs.writeFileSync(path.join(__dirname, '..', 'icon-192.png'), generate(192));
+fs.writeFileSync(path.join(__dirname, '..', 'icon.png'), generate(512));
