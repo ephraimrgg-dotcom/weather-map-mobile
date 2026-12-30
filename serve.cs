@@ -13,6 +13,10 @@ class WeatherMapServer {
         {"/index.html", new[]{"index.html","text/html; charset=utf-8"}},
         {"/app.css", new[]{"app.css","text/css; charset=utf-8"}},
         {"/app.js", new[]{"app.js","application/javascript; charset=utf-8"}},
+        {"/manifest.json", new[]{"manifest.json","application/manifest+json; charset=utf-8"}},
+        {"/sw.js", new[]{"sw.js","application/javascript; charset=utf-8"}},
+        {"/icons/icon-192.png", new[]{"icons/icon-192.png","image/png"}},
+        {"/icons/icon-512.png", new[]{"icons/icon-512.png","image/png"}},
         {"/vendor/leaflet.css", new[]{"vendor/leaflet.css","text/css; charset=utf-8"}},
         {"/vendor/leaflet.js", new[]{"vendor/leaflet.js","application/javascript; charset=utf-8"}},
         {"/data/world.js", new[]{"data/world.js","application/javascript; charset=utf-8"}}

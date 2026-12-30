@@ -16,14 +16,26 @@ Run on mobile
 5. Stop the server with Ctrl+C. Python 3 users can alternatively run python serve.py.
 
 Static hosting
-Host index.html, app.css, app.js, vendor/, data/ and viewer-config.json
+Host index.html, app.css, app.js, manifest.json, sw.js, icons/, vendor/, data/ and viewer-config.json
 together over HTTPS. GitHub repository visibility alone does not host the app.
 The local server relays Open-Meteo weather and geocoding requests. Static hosting
 calls Open-Meteo directly. Live weather requires internet. Weather maps are
 interpolated from 63 forecast points, not native model-resolution tiles.
 
+Installable app and offline shell
+The manifest provides the app name, icons and standalone display. The service
+worker caches the viewer files after the first successful online visit.
+Installation and service workers require HTTPS or localhost. A phone opening
+the Windows server over a plain HTTP Wi-Fi address can use the viewer but
+cannot register the service worker. Live forecasts and street tiles still
+require internet and are not cached by the worker.
+When changing bundled files, increment VERSION in sw.js to refresh the cache.
+The icons can be regenerated with node tools/generate-icons.cjs.
+
 Files
 index.html, app.css, app.js       Viewer
+manifest.json, sw.js, icons/    App manifest, offline worker and icons
+tools/generate-icons.cjs         Icon generator
 vendor/leaflet.js, leaflet.css  Leaflet library and styles
 vendor/LEAFLET-LICENSE.txt      Leaflet license
 data/world.js                   Natural Earth country geometry

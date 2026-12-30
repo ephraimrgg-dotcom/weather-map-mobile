@@ -141,4 +141,13 @@ initControls();updateControls();start()
 }
 boot();
 
+// Service workers require HTTPS or localhost. The viewer still works without one.
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', {scope:'./'}).catch(error => {
+      console.warn('Offline viewer registration failed:', error);
+    });
+  });
+}
+
 
